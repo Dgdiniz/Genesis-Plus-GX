@@ -51,5 +51,7 @@ extern void (*fm_write)(unsigned int cycles, unsigned int address, unsigned int 
 extern unsigned int (*fm_read)(unsigned int cycles, unsigned int address);
 extern void save_sound_buffer();
 extern void restore_sound_buffer();
+extern int sound_buffer_context_save(uint8 *state);
+extern int sound_buffer_context_load(uint8 *state);
 
 #endif /* _SOUND_H_ */

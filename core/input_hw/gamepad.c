@@ -56,6 +56,26 @@ static struct
 
 static uint8 latch;
 
+/* What a control pad carries from one frame to the next: where it is in the
+   six-button sequence, and the multitap latches. */
+int gamepad_context_save(uint8 *state)
+{
+  int bufferptr = 0;
+  save_param(gamepad, sizeof(gamepad));
+  save_param(flipflop, sizeof(flipflop));
+  save_param(&latch, sizeof(latch));
+  return bufferptr;
+}
+
+int gamepad_context_load(uint8 *state)
+{
+  int bufferptr = 0;
+  load_param(gamepad, sizeof(gamepad));
+  load_param(flipflop, sizeof(flipflop));
+  load_param(&latch, sizeof(latch));
+  return bufferptr;
+}
+
 
 void gamepad_reset(int port)
 {

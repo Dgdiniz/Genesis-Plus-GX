@@ -37,9 +37,13 @@
  ****************************************************************************************/
 
 #include "shared.h"
+#include "gamepad.h"
 
 int8 fast_savestates = false;
 int8 reset_do_not_clear_buffers = false;
+
+/* 'R' 'L' 'X', then the version of the block that follows the state */
+#define STATE_EXT_SIGNATURE "RLX\1"
 
 int state_load(unsigned char *state)
 {
@@ -192,6 +196,34 @@ int state_load(unsigned char *state)
     sms_cart_switch(~io_reg[0x0E]);
   }
 
+  /* What the state above leaves out, when the state has the block (a state
+     written without it ends here, with zeroes after it) */
+  if (!memcmp(&state[bufferptr], STATE_EXT_SIGNATURE, 4))
+  {
+    bufferptr += 4;
+    load_param(&m68k.refresh_cycles, sizeof(m68k.refresh_cycles));
+    load_param(&m68k.poll, sizeof(m68k.poll));
+    load_param(&s68k.refresh_cycles, sizeof(s68k.refresh_cycles));
+    load_param(&s68k.poll, sizeof(s68k.poll));
+    bufferptr += gamepad_context_load(&state[bufferptr]);
+    bufferptr += sound_buffer_context_load(&state[bufferptr]);
+    {
+      /* only a short-lived state brings the save memory back: a state the
+         player keeps leaves it as it is, so that loading an old state does
+         not undo a save made since */
+      uint8 has_sram;
+      load_param(&has_sram, sizeof(has_sram));
+      if (has_sram)
+      {
+        if (fast_savestates && sram.on && sram.sram)
+        {
+          memcpy(sram.sram, &state[bufferptr], 0x10000);
+        }
+        bufferptr += 0x10000;
+      }
+    }
+  }
+
   return bufferptr;
 }
 
@@ -281,6 +313,30 @@ int state_save(unsigned char *state)
   {
     /* MS cartridge hardware */
     bufferptr += sms_cart_context_save(&state[bufferptr]);
+  }
+
+  /* What the state above leaves out, in a block of its own after it, so the
+     layout before it stays as it was: the 68000 bus refresh counters, which a
+     load would otherwise restart and the frames after it would then run a few
+     cycles off; the polling detection; where each control pad is in its
+     six-button sequence; the sound buffers and until when the FM chip
+     answers "busy"; and the cartridge's save memory */
+  save_param(STATE_EXT_SIGNATURE, 4);
+  save_param(&m68k.refresh_cycles, sizeof(m68k.refresh_cycles));
+  save_param(&m68k.poll, sizeof(m68k.poll));
+  save_param(&s68k.refresh_cycles, sizeof(s68k.refresh_cycles));
+  save_param(&s68k.poll, sizeof(s68k.poll));
+  bufferptr += gamepad_context_save(&state[bufferptr]);
+  bufferptr += sound_buffer_context_save(&state[bufferptr]);
+  {
+    /* the cartridge's save memory, in a short-lived state: a frame run on
+       a wrong guess may write it, and a load has to take that write back */
+    uint8 has_sram = (fast_savestates && sram.on && sram.sram) ? 1 : 0;
+    save_param(&has_sram, sizeof(has_sram));
+    if (has_sram)
+    {
+      save_param(sram.sram, 0x10000);
+    }
   }
 
   /* return total size */

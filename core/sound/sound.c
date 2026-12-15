@@ -664,6 +664,52 @@ void save_sound_buffer()
   }
 }
 
+/* The sound buffers as bytes of a state. save_sound_buffer() keeps one copy
+   inside the running program, which serves a state taken and loaded straight
+   back; a state loaded later, or in another program, needs them with it. */
+int sound_buffer_context_save(uint8 *state)
+{
+  int i, bufferptr = 0;
+  save_sound_buffer();
+  /* until when the FM chip answers "busy": a sound driver waits on it */
+  save_param(&fm_cycles_busy, sizeof(fm_cycles_busy));
+  save_param(snd.fm_last_save, sizeof(snd.fm_last_save));
+  save_param(snd.cd_last_save, sizeof(snd.cd_last_save));
+  for (i = 0; i < 3; i++)
+  {
+    uint8 present = (snd.blips[i] != NULL) && (snd.blip_states[i] != NULL);
+    save_param(&present, sizeof(present));
+    if (present)
+    {
+      save_param(snd.blip_states[i], blip_buffer_state_size());
+    }
+  }
+  return bufferptr;
+}
+
+int sound_buffer_context_load(uint8 *state)
+{
+  int i, bufferptr = 0;
+  load_param(&fm_cycles_busy, sizeof(fm_cycles_busy));
+  load_param(snd.fm_last_save, sizeof(snd.fm_last_save));
+  load_param(snd.cd_last_save, sizeof(snd.cd_last_save));
+  for (i = 0; i < 3; i++)
+  {
+    uint8 present;
+    load_param(&present, sizeof(present));
+    if (present)
+    {
+      if (snd.blip_states[i] == NULL)
+      {
+        snd.blip_states[i] = blip_new_buffer_state();
+      }
+      load_param(snd.blip_states[i], blip_buffer_state_size());
+    }
+  }
+  restore_sound_buffer();
+  return bufferptr;
+}
+
 void restore_sound_buffer()
 {
   int i;

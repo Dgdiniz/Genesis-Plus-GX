@@ -90,6 +90,9 @@ void blip_load_buffer_state(blip_t *buf, const blip_buffer_state_t *state);
 or NULL if insufficient memory. */
 blip_buffer_state_t* blip_new_buffer_state();
 
+/** The size of a blip_buffer_state, for a caller that stores one as bytes */
+int blip_buffer_state_size(void);
+
 /** Frees blip_buffer_state. No effect if NULL is passed. */
 void blip_delete_buffer_state(blip_buffer_state_t *state);
 
