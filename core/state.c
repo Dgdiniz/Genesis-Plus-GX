@@ -45,6 +45,36 @@ int8 reset_do_not_clear_buffers = false;
 /* 'R' 'L' 'X', then the version of the block that follows the state */
 #define STATE_EXT_SIGNATURE "RLX\1"
 
+/* The PSG's stereo setting, from what the state holds. I/O port 6 is the
+   PSG's stereo register only on the Game Gear. On a Japanese Master System
+   with its FM chip, port 6 holds the audio control register instead, whose
+   two low bits at 01 (FM only) or 10 (no sound) switch the PSG off; on a
+   Mark III, the FM sound unit switches the PSG off while its own output is
+   on. The port writes set the PSG so (memz80.c), and a load gives it the
+   same setting. Elsewhere both channels are on. */
+static unsigned int psg_panning(void)
+{
+  if (system_hw == SYSTEM_GG)
+  {
+    return io_reg[6];
+  }
+
+  if (config.ym2413 & 1)
+  {
+    if ((system_hw & SYSTEM_SMS) && (region_code == REGION_JAPAN_NTSC))
+    {
+      return ((io_reg[6] + 1) & 0x02) ? 0x00 : 0xFF;
+    }
+
+    if (system_hw == SYSTEM_MARKIII)
+    {
+      return (fm_read(0, 0x02) & 0x01) ? 0x00 : 0xFF;
+    }
+  }
+
+  return 0xFF;
+}
+
 int state_load(unsigned char *state)
 {
   int i, bufferptr = 0;
@@ -129,7 +159,7 @@ int state_load(unsigned char *state)
   }
   else
   {
-    psg_config(0, config.psg_preamp, io_reg[6]);
+    psg_config(0, config.psg_preamp, psg_panning());
   }
 
   /* 68000 */
