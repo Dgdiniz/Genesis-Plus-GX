@@ -512,6 +512,8 @@ int vdp_context_load(uint8 *state)
   uint8 *state_vram_ptr;
   /* Save number of dirty tiles before calls to register writes */
   int bg_list_index_save = bg_list_index;
+  /* Whether the register writes below marked the tiles themselves */
+  int registers_marked_tiles;
   /* Prevent register write code from invalidating the tile cache */
   do_not_invalidate_tile_cache = true;
 
@@ -556,6 +558,16 @@ int vdp_context_load(uint8 *state)
       vdp_reg_w(i, temp_reg[i], 0);
     }
   }
+
+  /* A Master System or Game Gear VDP switched to Mode 4 marks every tile as
+     modified and lists them all (vdp_sms_ctrl_w). The register writes above
+     switch it so when the state is in Mode 4 and the reset before them left
+     the registers in another mode, as it does on a Game Gear. The count
+     saved above then no longer goes with the marks: restored, it would
+     leave the tiles marked but out of the list, and a marked tile is never
+     listed again, so the screen would show, for good, what the tiles held
+     before the load. Such a load lists every tile, below. */
+  registers_marked_tiles = (bg_list_index != bg_list_index_save);
 
   load_param(&addr, sizeof(addr));
   load_param(&addr_latch, sizeof(addr_latch));
@@ -632,8 +644,9 @@ int vdp_context_load(uint8 *state)
     color_update_m4(0x40, *(uint16 *)&cram[(0x10 | (border & 0x0F)) << 1]);
   }
 
-  /* If we have a tile cache with any clean tiles */
-  if (bg_list_index_save != bg_list_index)
+  /* If we have a tile cache with any clean tiles, and the register writes
+     above left its marks as they were */
+  if (!registers_marked_tiles && (bg_list_index_save != bg_list_index))
   {
     /* Restore index value */
     bg_list_index = bg_list_index_save;
