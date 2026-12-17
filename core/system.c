@@ -352,6 +352,25 @@ void system_reset(void)
   audio_reset();
 }
 
+/* The PAUSE button (the first pad's Start) as the last frame left it. A
+   press is seen as a change from released to pressed, so a state carries it:
+   without it, a frame run after a load compares the button with whatever
+   frame ran last, and raises or misses a pause the same frame run straight
+   through did not. */
+int pause_button_context_save(uint8 *state)
+{
+  int bufferptr = 0;
+  save_param(&pause_b, sizeof(pause_b));
+  return bufferptr;
+}
+
+int pause_button_context_load(uint8 *state)
+{
+  int bufferptr = 0;
+  load_param(&pause_b, sizeof(pause_b));
+  return bufferptr;
+}
+
 void system_frame_gen(int do_skip)
 {
   /* line counters */

@@ -116,6 +116,8 @@ extern int audio_update(int16 *buffer);
 extern void audio_set_equalizer(void);
 extern void system_init(void);
 extern void system_reset(void);
+extern int pause_button_context_save(uint8 *state);
+extern int pause_button_context_load(uint8 *state);
 extern void system_frame_gen(int do_skip);
 extern void system_frame_scd(int do_skip);
 extern void system_frame_sms(int do_skip);

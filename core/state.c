@@ -45,6 +45,10 @@ int8 reset_do_not_clear_buffers = false;
 /* 'R' 'L' 'X', then the version of the block that follows the state */
 #define STATE_EXT_SIGNATURE "RLX\1"
 
+/* 'R' 'L' 'X', then 2: a second block, written after the first, with what the
+   first leaves out. A program that reads only the first stops before it. */
+#define STATE_EXT2_SIGNATURE "RLX\2"
+
 /* The PSG's stereo setting, from what the state holds. I/O port 6 is the
    PSG's stereo register only on the Game Gear. On a Japanese Master System
    with its FM chip, port 6 holds the audio control register instead, whose
@@ -252,6 +256,14 @@ int state_load(unsigned char *state)
         bufferptr += 0x10000;
       }
     }
+
+    /* The second block, when the state has it. A state written without it
+       ends after the first block, and leaves the PAUSE button as it is. */
+    if (!memcmp(&state[bufferptr], STATE_EXT2_SIGNATURE, 4))
+    {
+      bufferptr += 4;
+      bufferptr += pause_button_context_load(&state[bufferptr]);
+    }
   }
 
   return bufferptr;
@@ -368,6 +380,11 @@ int state_save(unsigned char *state)
       save_param(sram.sram, 0x10000);
     }
   }
+
+  /* The second block, after the first, so that a program that reads only the
+     first still loads this state: the PAUSE button as the last frame left it */
+  save_param(STATE_EXT2_SIGNATURE, 4);
+  bufferptr += pause_button_context_save(&state[bufferptr]);
 
   /* return total size */
   return bufferptr;
