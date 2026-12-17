@@ -49,6 +49,10 @@ int8 reset_do_not_clear_buffers = false;
    first leaves out. A program that reads only the first stops before it. */
 #define STATE_EXT2_SIGNATURE "RLX\2"
 
+/* 'R' 'L' 'X', then 3: a third block, written after the second, with what
+   the first two leave out. A program that reads only those stops before it. */
+#define STATE_EXT3_SIGNATURE "RLX\3"
+
 /* The PSG's stereo setting, from what the state holds. I/O port 6 is the
    PSG's stereo register only on the Game Gear. On a Japanese Master System
    with its FM chip, port 6 holds the audio control register instead, whose
@@ -263,6 +267,15 @@ int state_load(unsigned char *state)
     {
       bufferptr += 4;
       bufferptr += pause_button_context_load(&state[bufferptr]);
+
+      /* The third block, when the state has it. A state written without
+         it ends after the second block, and leaves the latched counters
+         as the reset before the load set them. */
+      if (!memcmp(&state[bufferptr], STATE_EXT3_SIGNATURE, 4))
+      {
+        bufferptr += 4;
+        load_param(&hvc_latch, sizeof(hvc_latch));
+      }
     }
   }
 
@@ -385,6 +398,14 @@ int state_save(unsigned char *state)
      first still loads this state: the PAUSE button as the last frame left it */
   save_param(STATE_EXT2_SIGNATURE, 4);
   bufferptr += pause_button_context_save(&state[bufferptr]);
+
+  /* The third block, after the second: the counter value the video chip
+     latched. On the Master System and the Game Gear the chip latches its
+     H counter when a controller port's TH pin goes high, and a read of
+     the H counter returns that value until the next latch; the reset a
+     load begins with would otherwise put back its power-on value. */
+  save_param(STATE_EXT3_SIGNATURE, 4);
+  save_param(&hvc_latch, sizeof(hvc_latch));
 
   /* return total size */
   return bufferptr;
