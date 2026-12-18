@@ -246,14 +246,13 @@ int state_load(unsigned char *state)
     bufferptr += gamepad_context_load(&state[bufferptr]);
     bufferptr += sound_buffer_context_load(&state[bufferptr]);
     {
-      /* only a short-lived state brings the save memory back: a state the
-         player keeps leaves it as it is, so that loading an old state does
-         not undo a save made since */
+      /* the cartridge's save memory, when the state carries it: a game
+         that also works in that memory finds it as it was at the save */
       uint8 has_sram;
       load_param(&has_sram, sizeof(has_sram));
       if (has_sram)
       {
-        if (fast_savestates && sram.on && sram.sram)
+        if (sram.on && sram.sram)
         {
           memcpy(sram.sram, &state[bufferptr], 0x10000);
         }
@@ -384,9 +383,11 @@ int state_save(unsigned char *state)
   bufferptr += gamepad_context_save(&state[bufferptr]);
   bufferptr += sound_buffer_context_save(&state[bufferptr]);
   {
-    /* the cartridge's save memory, in a short-lived state: a frame run on
-       a wrong guess may write it, and a load has to take that write back */
-    uint8 has_sram = (fast_savestates && sram.on && sram.sram) ? 1 : 0;
+    /* the cartridge's save memory, in every state: some games work in it
+       while they play (Shining Force Gaiden writes it every frame), and a
+       state loaded with the memory of another moment restarts them; a frame
+       run on a wrong guess may write it too, and a load takes that back */
+    uint8 has_sram = (sram.on && sram.sram) ? 1 : 0;
     save_param(&has_sram, sizeof(has_sram));
     if (has_sram)
     {
