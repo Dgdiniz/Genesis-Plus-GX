@@ -149,7 +149,13 @@ int state_load(unsigned char *state)
   load_param(io_reg, sizeof(io_reg));
   if ((system_hw & SYSTEM_PBC) == SYSTEM_MD)
   {
-    io_reg[0] = region_code | 0x20 | (config.bios & 1);
+    /* The version register as a reset sets it: bit 5 says that no CD unit
+       is attached, so it stays clear on a Mega-CD */
+    io_reg[0] = region_code | (config.bios & 1);
+    if (system_hw != SYSTEM_MCD)
+    {
+      io_reg[0] |= 0x20;
+    }
   }
   else
   {
