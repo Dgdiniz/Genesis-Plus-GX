@@ -125,6 +125,9 @@ char CD_BRAM_US[256];
 char CD_BRAM_EU[256];
 char CART_BRAM[256];
 
+/* Each game keeps a CD system backup RAM of its own ("per game"). */
+static bool bram_per_game = false;
+
 static int vwidth;
 static int vheight;
 static int vwoffset;
@@ -1380,6 +1383,7 @@ static void check_variables(bool first_run)
     var.key = "genesis_plus_gx_system_bram";
     environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var);
     {
+      bram_per_game = var.value && strcmp(var.value, "per bios");
       if (!var.value || !strcmp(var.value, "per bios"))
       {
         fill_pathname_join(CD_BRAM_EU, save_dir, "scd_E.brm", sizeof(CD_BRAM_EU));
@@ -3731,11 +3735,23 @@ void retro_unload_game(void)
 
 unsigned retro_get_region(void) { return vdp_pal ? RETRO_REGION_PAL : RETRO_REGION_NTSC; }
 
+/* A game booted from a disc, with a backup RAM of its own: that memory is
+ * the game's save memory. A frontend that keeps a game's save memory with
+ * the game keeps its saves then, and hands them back after the load, over
+ * what bram_load() read from the core's own file. Shared by every game of a
+ * region ("per bios"), the backup RAM stays a file of the core's own. */
+static bool bram_is_save_ram(void)
+{
+   return system_hw == SYSTEM_MCD && !scd.cartridge.boot && bram_per_game;
+}
+
 void *retro_get_memory_data(unsigned id)
 {
    switch (id)
    {
       case RETRO_MEMORY_SAVE_RAM:
+         if (bram_is_save_ram())
+            return scd.bram;
          return sram.on ? sram.sram : NULL;
       case RETRO_MEMORY_SYSTEM_RAM:
          return work_ram;
@@ -3752,6 +3768,9 @@ size_t retro_get_memory_size(unsigned id)
    {
       case RETRO_MEMORY_SAVE_RAM:
       {
+         if (bram_is_save_ram())
+            return sizeof(scd.bram);
+
          /* return 0 if SRAM is disabled */
          if (!sram.on)
             return 0;
