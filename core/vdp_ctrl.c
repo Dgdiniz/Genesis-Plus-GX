@@ -670,6 +670,22 @@ int vdp_context_load(uint8 *state)
   return bufferptr;
 }
 
+/* Marks every tile as changed, so that each is decoded again before it is
+   drawn. It is for a program that writes in the video memory by itself, which
+   marks none. */
+void vdp_decode_tiles_again(void)
+{
+  int i;
+
+  /* 2048 tiles in Mode 5, 512 in the older modes */
+  bg_list_index = (reg[1] & 0x04) ? 0x800 : 0x200;
+  for (i = 0; i < bg_list_index; i++)
+  {
+    bg_name_list[i] = i;
+    bg_name_dirty[i] = 0xFF;
+  }
+}
+
 
 /*--------------------------------------------------------------------------*/
 /* DMA update function (Mega Drive VDP only)                                */
